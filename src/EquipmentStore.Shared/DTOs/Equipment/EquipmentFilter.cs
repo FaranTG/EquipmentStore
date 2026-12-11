@@ -10,5 +10,9 @@ public record EquipmentFilter
 
     decimal? MaxPrice = null,
 
-    string? Search = null
+    string? Search = null,
+
+    int PageNumber = 1,
+
+    int PageSize = 10
 );

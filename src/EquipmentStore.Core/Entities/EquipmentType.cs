@@ -2,6 +2,6 @@
 
 namespace EquipmentStore.Core.Entities;
 
-public class EquipmentType : Catalog
+public class EquipmentType : CatalogItem
 {
 }

@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/EquipmentStore.Core/EquipmentStore.Core.csproj" />
+    <Project Path="src/EquipmentStore.Shared/EquipmentStore.Shared.csproj" />
+  </Folder>
+</Solution>

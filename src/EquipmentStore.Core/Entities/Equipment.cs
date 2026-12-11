@@ -12,7 +12,7 @@ public class Equipment : AuditableEntity
     public int EquipmentManufacturerId { get; set; }
     public EquipmentManufacturer? EquipmentManufacturer { get; set; }
 
-    public string Model { get; set; } = string.Empty;
+    public required string Model { get; set; }
 
     public int SupplyCountryId { get; set; }
     public Country? SupplyCountry { get; set; }

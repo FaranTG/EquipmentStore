@@ -1,4 +1,4 @@
-﻿namespace EquipmentStore.Shared.DTOs.Equipment;
+﻿namespace EquipmentStore.Shared.DTOs.Filter;
 
 public record EquipmentFilter
 (
@@ -10,9 +10,5 @@ public record EquipmentFilter
 
     decimal? MaxPrice = null,
 
-    string? Search = null,
-
-    int PageNumber = 1,
-
-    int PageSize = 10
+    string? Search = null
 );

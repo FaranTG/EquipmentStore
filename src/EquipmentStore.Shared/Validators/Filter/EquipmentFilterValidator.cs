@@ -1,7 +1,7 @@
-﻿using EquipmentStore.Shared.DTOs.Equipment;
+﻿using EquipmentStore.Shared.DTOs.Filter;
 using FluentValidation;
 
-namespace EquipmentStore.Shared.Validators.Equipment;
+namespace EquipmentStore.Shared.Validators.Filter;
 
 public class EquipmentFilterValidator : AbstractValidator<EquipmentFilter>
 {
@@ -18,11 +18,5 @@ public class EquipmentFilterValidator : AbstractValidator<EquipmentFilter>
         RuleFor(x => x)
             .Must(x => !x.MinPrice.HasValue || !x.MaxPrice.HasValue || x.MinPrice <= x.MaxPrice)
             .WithMessage("Минимальная цена не может превышать максимальную");
-
-        RuleFor(x => x.PageNumber)
-            .GreaterThanOrEqualTo(1).WithMessage("Номер страницы должен быть >= 1");
-
-        RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, 100).WithMessage("Размер страницы должен быть от 1 до 100");
     }
 }

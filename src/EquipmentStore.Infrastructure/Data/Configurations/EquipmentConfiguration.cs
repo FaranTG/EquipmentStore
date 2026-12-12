@@ -23,12 +23,12 @@ public class EquipmentConfiguration : AuditableEntityConfiguration<Equipment>
             .IsRequired();
 
         builder.HasOne(x => x.EquipmentType)
-            .WithMany()
+            .WithMany(x => x.Equipments)
             .HasForeignKey(x => x.EquipmentTypeId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(x => x.EquipmentManufacturer)
-            .WithMany()
+            .WithMany(x => x.Equipments)
             .HasForeignKey(x => x.EquipmentManufacturerId)
             .OnDelete(DeleteBehavior.Restrict);
 

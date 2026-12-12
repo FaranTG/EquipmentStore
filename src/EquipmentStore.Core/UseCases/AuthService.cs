@@ -77,7 +77,8 @@ public class AuthService : IAuthService
         Email = normalizedEmail,
         PasswordHash = _passwordHasher.Hash(request.Password),
         Role = UserRole.Editor,
-        IsApproved = false
+        IsApproved = false,
+        CreatedAt = DateTime.UtcNow
     };
 
     private AuthResponse CreateAuthResponse(User user) => new

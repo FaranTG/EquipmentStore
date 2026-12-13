@@ -6,7 +6,7 @@ public record CatalogItemInfo
 
     string Name,
 
-    string Description,
+    string? Description,
 
     DateTime CreatedAt,
 

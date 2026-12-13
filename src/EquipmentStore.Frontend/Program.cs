@@ -1,11 +1,29 @@
+using EquipmentStore.Frontend;
+using EquipmentStore.Frontend.Auth;
+using EquipmentStore.Frontend.Extensions;
+using EquipmentStore.Frontend.FormModels.Validators;
+using EquipmentStore.Frontend.Services;
+using EquipmentStore.Shared.Validators.Auth;
+using FluentValidation;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
-using EquipmentStore.Frontend;
 
-var builder = WebAssemblyHostBuilder.CreateDefault(args);
+WebAssemblyHostBuilder builder = WebAssemblyHostBuilder.CreateDefault(args);
 builder.RootComponents.Add<App>("#app");
 builder.RootComponents.Add<HeadOutlet>("head::after");
 
-builder.Services.AddScoped(sp => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
+builder
+    .AddEquipmentAuth()
+    .AddApiClients();
 
-await builder.Build().RunAsync();
+builder.Services.AddSingleton<AppStateService>();
+
+builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<LoginFormValidator>();
+
+WebAssemblyHost host = builder.Build();
+
+EquipmentAuthStateProvider authStateProvider = host.Services.GetRequiredService<EquipmentAuthStateProvider>();
+await authStateProvider.InitializeAsync();
+
+await host.RunAsync();

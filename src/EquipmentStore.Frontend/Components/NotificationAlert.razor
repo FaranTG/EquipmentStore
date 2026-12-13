@@ -1,0 +1,62 @@
+﻿@implements IDisposable
+@inject AppStateService AppState
+
+@if (!string.IsNullOrWhiteSpace(_message))
+{
+    <div class="position-fixed bottom-0 end-0 p-3" style="z-index: 2100; max-width: 420px;">
+        <div class="alert @(_isError ? "alert-danger" : "alert-success") alert-dismissible fade show shadow mb-0" role="alert">
+            @_message
+            <button type="button" class="btn-close" @onclick="Close"></button>
+        </div>
+    </div>
+}
+
+@code {
+    private string? _message;
+    private bool _isError;
+    private CancellationTokenSource? _cts;
+
+    protected override void OnInitialized()
+    {
+        AppState.OnShowError += ShowError;
+        AppState.OnShowSuccess += ShowSuccess;
+    }
+
+    private void ShowError(string text) => Show(text, isError: true);
+    private void ShowSuccess(string text) => Show(text, isError: false);
+
+    private async void Show(string text, bool isError)
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _cts = new CancellationTokenSource();
+
+        _message = text;
+        _isError = isError;
+        await InvokeAsync(StateHasChanged);
+
+        try
+        {
+            await Task.Delay(4000, _cts.Token);
+            _message = null;
+            await InvokeAsync(StateHasChanged);
+        }
+        catch (TaskCanceledException)
+        {
+        }
+    }
+
+    private void Close()
+    {
+        _cts?.Cancel();
+        _message = null;
+    }
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        AppState.OnShowError -= ShowError;
+        AppState.OnShowSuccess -= ShowSuccess;
+    }
+}

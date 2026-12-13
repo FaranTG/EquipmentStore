@@ -9,7 +9,7 @@ public class EquipmentFormModel
     public int EquipmentManufacturerId { get; set; }
     public string Model { get; set; } = string.Empty;
     public int SupplyCountryId { get; set; }
-    public decimal Price { get; set; }
+    public decimal? Price { get; set; }
 
     public EquipmentSave ToRequest() => new(
         PhotoLink,
@@ -17,7 +17,7 @@ public class EquipmentFormModel
         EquipmentManufacturerId,
         Model,
         SupplyCountryId,
-        Price);
+        Price ?? 0);
 
     public static EquipmentFormModel FromInfo(EquipmentInfoById info) => new()
     {

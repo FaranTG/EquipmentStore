@@ -1,0 +1,289 @@
+﻿@inject CatalogItemsClient<EquipmentTypeMarker> TypesClient
+@inject CatalogItemsClient<EquipmentManufacturerMarker> ManufacturersClient
+@inject CountriesClient CountriesClient
+@inject FilesClient FilesClient
+@inject IConfiguration Configuration
+@inject AppStateService AppState
+
+@if (IsVisible)
+{
+    <div class="modal fade show d-block bg-dark bg-opacity-50" tabindex="-1">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">@(IsEditMode ? "Редактирование позиции" : "Новая позиция техники")</h5>
+                    <button type="button" class="btn-close" @onclick="OnCancel"></button>
+                </div>
+
+                <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync">
+                    <FormValidator />
+
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label class="form-label">Тип техники <span class="text-danger">*</span></label>
+                                <InputSelect @bind-Value="_model.EquipmentTypeId" class="form-select">
+                                    <option value="0">-- Выберите тип --</option>
+                                    @foreach (CatalogItemLookup item in _types)
+                                    {
+                                        <option value="@item.Id">@item.Name</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="() => _model.EquipmentTypeId" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Производитель <span class="text-danger">*</span></label>
+                                <InputSelect @bind-Value="_model.EquipmentManufacturerId" class="form-select">
+                                    <option value="0">-- Выберите производителя --</option>
+                                    @foreach (CatalogItemLookup item in _manufacturers)
+                                    {
+                                        <option value="@item.Id">@item.Name</option>
+                                    }
+                                </InputSelect>
+                                <ValidationMessage For="() => _model.EquipmentManufacturerId" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Модель <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="_model.Model" class="form-control" placeholder="Например: Galaxy S24 Ultra" />
+                                <ValidationMessage For="() => _model.Model" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Цена (₽) <span class="text-danger">*</span></label>
+                                <InputNumber @bind-Value="_model.Price" class="form-control" placeholder="0.00" step="0.01" />
+                                <ValidationMessage For="() => _model.Price" />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label">Страна поставки <span class="text-danger">*</span></label>
+                                <div class="d-flex gap-2">
+                                    <InputSelect @bind-Value="_model.SupplyCountryId" class="form-select">
+                                        <option value="0">-- Выберите страну --</option>
+                                        @foreach (CountryInfo country in _countries)
+                                        {
+                                            <option value="@country.Id">@country.Name</option>
+                                        }
+                                    </InputSelect>
+                                    <button type="button"
+                                            class="btn btn-outline-secondary text-nowrap"
+                                            @onclick="ToggleNewCountryForm">
+                                        @(_showNewCountryInput ? "Отмена" : "+ Новая страна")
+                                    </button>
+                                </div>
+                                <ValidationMessage For="() => _model.SupplyCountryId" />
+
+                                @if (_showNewCountryInput)
+                                {
+                                    <div class="card card-body bg-light border mt-2 p-2">
+                                        <div class="d-flex gap-2 align-items-center">
+                                            <input type="text"
+                                                   class="form-control form-control-sm"
+                                                   placeholder="Название новой страны (например: Япония)"
+                                                   @bind="_newCountryName" />
+                                            <button type="button"
+                                                    class="btn btn-success btn-sm text-nowrap"
+                                                    @onclick="CreateCountryInlineAsync">
+                                                Добавить страну
+                                            </button>
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label">Фотография (JPG, PNG, WEBP до 5 МБ)</label>
+                                <div class="d-flex align-items-center gap-3">
+                                    <InputFile @key="_inputFileKey"
+                                               OnChange="HandleFileSelectedAsync"
+                                               accept=".jpg,.jpeg,.png,.webp"
+                                               class="form-control" />
+                                    @if (!string.IsNullOrWhiteSpace(_model.PhotoLink))
+                                    {
+                                        <button type="button" class="btn btn-outline-danger btn-sm text-nowrap" @onclick="RemovePhoto">
+                                            Убрать фото
+                                        </button>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(_model.PhotoLink))
+                                {
+                                    <div class="mt-2">
+                                        <img src="@GetFullImageUrl(_model.PhotoLink)"
+                                             alt="Предпросмотр"
+                                             class="img-thumbnail"
+                                             style="max-height: 120px; object-fit: contain;" />
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="OnCancel">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public bool IsVisible { get; set; }
+    [Parameter] public EquipmentInfoById? EditingItem { get; set; }
+    [Parameter, EditorRequired] public EventCallback<EquipmentSave> OnSave { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    private EquipmentFormModel _model = new();
+    private CatalogItemLookup[] _types = [];
+    private CatalogItemLookup[] _manufacturers = [];
+    private List<CountryInfo> _countries = [];
+
+    private bool _wasVisible;
+    private Guid _inputFileKey = Guid.NewGuid();
+    private bool _showNewCountryInput;
+    private string _newCountryName = string.Empty;
+    private string _apiBaseUrl = string.Empty;
+
+    private bool IsEditMode => EditingItem is not null;
+
+    protected override void OnInitialized()
+    {
+        _apiBaseUrl = (Configuration["ApiBaseUrl"] ?? string.Empty).TrimEnd('/');
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!IsVisible)
+        {
+            _wasVisible = false;
+            return;
+        }
+
+        if (_wasVisible)
+        {
+            return;
+        }
+
+        _wasVisible = true;
+        _inputFileKey = Guid.NewGuid();
+        _showNewCountryInput = false;
+        _newCountryName = string.Empty;
+
+        _model = EditingItem is not null
+            ? EquipmentFormModel.FromInfo(EditingItem)
+            : new EquipmentFormModel();
+
+        await LoadLookupsAsync();
+    }
+
+    private async Task LoadLookupsAsync()
+    {
+        Task<ApiResponse<CatalogItemLookup[]>> typesTask = TypesClient.GetLookupAsync();
+        Task<ApiResponse<CatalogItemLookup[]>> manufacturersTask = ManufacturersClient.GetLookupAsync();
+        Task<ApiResponse<CountryInfo[]>> countriesTask = CountriesClient.GetAllAsync();
+
+        await Task.WhenAll(typesTask, manufacturersTask, countriesTask);
+
+        ApiResponse<CatalogItemLookup[]> typesResponse = await typesTask;
+        ApiResponse<CatalogItemLookup[]> manufacturersResponse = await manufacturersTask;
+        ApiResponse<CountryInfo[]> countriesResponse = await countriesTask;
+
+        if (typesResponse.IsSuccess && typesResponse.Data is not null)
+        {
+            _types = typesResponse.Data;
+        }
+
+        if (manufacturersResponse.IsSuccess && manufacturersResponse.Data is not null)
+        {
+            _manufacturers = manufacturersResponse.Data;
+        }
+
+        if (countriesResponse.IsSuccess && countriesResponse.Data is not null)
+        {
+            _countries = countriesResponse.Data.ToList();
+        }
+    }
+
+    private void ToggleNewCountryForm()
+    {
+        _showNewCountryInput = !_showNewCountryInput;
+        _newCountryName = string.Empty;
+    }
+
+    private async Task CreateCountryInlineAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_newCountryName))
+        {
+            AppState.ShowError("Введите название страны");
+            return;
+        }
+
+        string trimmedName = _newCountryName.Trim();
+        CountryInfo? createdCountry = await AppState.ExecuteAsync(
+            () => CountriesClient.CreateAsync(new CountrySave(trimmedName)),
+            successMessage: $"Страна «{trimmedName}» добавлена",
+            loadingText: "Добавление страны...");
+
+        if (createdCountry is not null)
+        {
+            if (_countries.All(country => country.Id != createdCountry.Id))
+            {
+                _countries.Add(createdCountry);
+                _countries = _countries.OrderBy(country => country.Name).ToList();
+            }
+
+            _model.SupplyCountryId = createdCountry.Id;
+            _showNewCountryInput = false;
+            _newCountryName = string.Empty;
+        }
+    }
+
+    private async Task HandleFileSelectedAsync(InputFileChangeEventArgs eventArgs)
+    {
+        IBrowserFile selectedFile = eventArgs.File;
+        string? uploadedUrl = await AppState.ExecuteAsync(
+            () => FilesClient.UploadImageAsync(selectedFile),
+            successMessage: "Фотография загружена",
+            loadingText: "Загрузка фото...");
+
+        if (!string.IsNullOrWhiteSpace(uploadedUrl))
+        {
+            _model.PhotoLink = uploadedUrl;
+        }
+    }
+
+    private void RemovePhoto()
+    {
+        _model.PhotoLink = null;
+        _inputFileKey = Guid.NewGuid();
+    }
+
+    private string GetFullImageUrl(string relativeUrl) =>
+        relativeUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? relativeUrl
+            : $"{_apiBaseUrl}{relativeUrl}";
+
+    private async Task HandleSubmitAsync()
+    {
+        EquipmentSave request = _model.ToRequest();
+
+        if (EditingItem is not null && !HasChanges(EditingItem, request))
+        {
+            await OnCancel.InvokeAsync();
+            return;
+        }
+
+        await OnSave.InvokeAsync(request);
+    }
+
+    private static bool HasChanges(EquipmentInfoById original, EquipmentSave updated) =>
+        original.EquipmentTypeId != updated.EquipmentTypeId
+        || original.EquipmentManufacturerId != updated.EquipmentManufacturerId
+        || original.SupplyCountryId != updated.SupplyCountryId
+        || original.Price != updated.Price
+        || !string.Equals(original.Model.Trim(), updated.Model.Trim(), StringComparison.Ordinal)
+        || !string.Equals(original.PhotoLink ?? string.Empty, updated.PhotoLink ?? string.Empty, StringComparison.Ordinal);
+}

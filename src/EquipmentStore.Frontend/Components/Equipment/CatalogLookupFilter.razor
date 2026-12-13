@@ -1,0 +1,135 @@
+﻿<div class="position-relative">
+    <label class="form-label small text-muted mb-1">@Label</label>
+    <div class="input-group">
+        <input type="text"
+               class="form-control"
+               placeholder="@Placeholder"
+               value="@_searchText"
+               @oninput="HandleInput"
+               @onfocus="OpenDropdown"
+               @onblur="HandleBlurAsync" />
+
+        @if (SelectedId.HasValue || !string.IsNullOrWhiteSpace(_searchText))
+        {
+            <button class="btn btn-outline-secondary"
+                    type="button"
+                    title="Сбросить"
+                    @onmousedown:preventDefault
+                    @onclick="ResetSelectionAsync">
+                ✕
+            </button>
+        }
+    </div>
+
+    @if (_isDropdownOpen)
+    {
+        <div class="dropdown-menu show w-100 shadow-sm mt-1" style="max-height: 220px; overflow-y: auto; z-index: 1050;">
+            @if (FilteredItems.Count == 0)
+            {
+                <span class="dropdown-item-text text-muted small">Ничего не найдено</span>
+            }
+            else
+            {
+                @foreach (CatalogItemLookup item in FilteredItems)
+                {
+                    <button type="button"
+                            class="dropdown-item @(item.Id == SelectedId ? "active" : "")"
+                            @onmousedown:preventDefault
+                            @onclick="() => SelectItemAsync(item)">
+                        @item.Name
+                    </button>
+                }
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public CatalogItemLookup[] Items { get; set; } = [];
+    [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = string.Empty;
+
+    [Parameter] public int? SelectedId { get; set; }
+    [Parameter] public EventCallback<int?> SelectedIdChanged { get; set; }
+
+    private string _searchText = string.Empty;
+    private bool _isDropdownOpen;
+    private int? _lastSyncedId;
+
+    private List<CatalogItemLookup> FilteredItems => string.IsNullOrWhiteSpace(_searchText)
+        ? Items.ToList()
+        : Items.Where(item => item.Name.Contains(_searchText.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
+
+    protected override void OnParametersSet()
+    {
+        if (_lastSyncedId != SelectedId)
+        {
+            _lastSyncedId = SelectedId;
+            _searchText = SelectedId.HasValue
+                ? Items.FirstOrDefault(item => item.Id == SelectedId.Value)?.Name ?? string.Empty
+                : string.Empty;
+        }
+    }
+
+    private void OpenDropdown() => _isDropdownOpen = true;
+
+    private void HandleInput(ChangeEventArgs eventArgs)
+    {
+        _searchText = eventArgs.Value?.ToString() ?? string.Empty;
+        _isDropdownOpen = true;
+    }
+
+    private async Task SelectItemAsync(CatalogItemLookup item)
+    {
+        _searchText = item.Name;
+        _lastSyncedId = item.Id;
+        _isDropdownOpen = false;
+
+        await SelectedIdChanged.InvokeAsync(item.Id);
+    }
+
+    private async Task ResetSelectionAsync()
+    {
+        _searchText = string.Empty;
+        _lastSyncedId = null;
+        _isDropdownOpen = false;
+
+        await SelectedIdChanged.InvokeAsync(null);
+    }
+
+    private async Task HandleBlurAsync()
+    {
+        _isDropdownOpen = false;
+
+        if (string.IsNullOrWhiteSpace(_searchText))
+        {
+            if (SelectedId.HasValue)
+            {
+                await ResetSelectionAsync();
+            }
+
+            return;
+        }
+
+        CatalogItemLookup? exactMatch = Items.FirstOrDefault(
+            item => item.Name.Equals(_searchText.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (exactMatch is not null)
+        {
+            if (SelectedId != exactMatch.Id)
+            {
+                await SelectItemAsync(exactMatch);
+            }
+            else
+            {
+                _searchText = exactMatch.Name;
+            }
+        }
+        else
+        {
+            _searchText = SelectedId.HasValue
+                ? Items.FirstOrDefault(item => item.Id == SelectedId.Value)?.Name ?? string.Empty
+                : string.Empty;
+        }
+    }
+}

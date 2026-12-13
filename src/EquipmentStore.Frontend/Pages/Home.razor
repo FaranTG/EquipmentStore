@@ -1,4 +1,269 @@
 ﻿@page "/"
 
-<PageTitle>Склад техники</PageTitle>
-<h4>Список позиций</h4>
+@inject EquipmentClient EquipmentClient
+@inject IConfiguration Configuration
+@inject AppStateService AppState
+
+<PageTitle>Список позиций — Склад техники</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Список позиций</h3>
+    <AuthorizeView>
+        <Authorized>
+            <button class="btn btn-primary" @onclick="OpenCreateModal">
+                + Добавить позицию
+            </button>
+        </Authorized>
+    </AuthorizeView>
+</div>
+
+<EquipmentFilterPanel @bind-Filter="_filter"
+                      @bind-Filter:after="OnFilterChangedAsync"
+                      AvailableTypes="_availableTypes"
+                      AvailableManufacturers="_availableManufacturers" />
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        @if (_pagedData is null)
+        {
+            <p class="text-muted mb-0">Загрузка...</p>
+        }
+        else if (_pagedData.Items.Length == 0)
+        {
+            <p class="text-muted mb-0">Позиции по заданным условиям не найдены.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 80px;">Фото</th>
+                            <th>Тип техники</th>
+                            <th>Производитель</th>
+                            <th>Модель</th>
+                            <th>Страна поставки</th>
+                            <th class="text-end">Цена</th>
+                            <th>Создано</th>
+                            <th>Обновлено</th>
+                            <AuthorizeView>
+                                <Authorized>
+                                    <th class="text-end" style="width: 110px;">Действия</th>
+                                </Authorized>
+                            </AuthorizeView>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (EquipmentInfo item in _pagedData.Items)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrWhiteSpace(item.PhotoLink))
+                                    {
+                                        <img src="@GetFullImageUrl(item.PhotoLink)"
+                                             alt="@item.Model"
+                                             class="rounded border"
+                                             style="width: 56px; height: 56px; object-fit: cover;" />
+                                    }
+                                    else
+                                    {
+                                        <div class="bg-light border rounded d-flex align-items-center justify-content-center text-muted small"
+                                             style="width: 56px; height: 56px;">
+                                            Нет
+                                        </div>
+                                    }
+                                </td>
+                                <td class="text-break" style="max-width: 150px;">@item.EquipmentType</td>
+                                <td class="fw-semibold text-break" style="max-width: 150px;">@item.EquipmentManufacturer</td>
+                                <td class="text-break" style="max-width: 180px;">@item.Model</td>
+                                <td class="text-break" style="max-width: 140px;">@item.SupplyCountry</td>
+                                <td class="text-end fw-bold text-nowrap">@item.Price.ToString("N2") ₽</td>
+                                <td class="small text-nowrap">
+                                    <div>@item.CreatedAt.ToLocalDisplay()</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">@item.CreatedBy</div>
+                                </td>
+                                <td class="small text-nowrap">
+                                    @if (item.UpdatedAt.HasValue)
+                                    {
+                                        <div>@item.UpdatedAt.ToLocalDisplay()</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">@item.UpdatedBy</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <AuthorizeView>
+                                    <Authorized>
+                                        <td class="text-end text-nowrap">
+                                            <button class="btn btn-outline-primary btn-sm me-1"
+                                                    title="Редактировать"
+                                                    @onclick="() => OpenEditModalAsync(item.Id)">
+                                                ✎
+                                            </button>
+                                            <button class="btn btn-outline-danger btn-sm"
+                                                    title="Удалить"
+                                                    @onclick="() => OpenDeleteModal(item)">
+                                                ✕
+                                            </button>
+                                        </td>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <Pagination CurrentPage="_currentPage"
+                        PageSize="PageSize"
+                        TotalCount="_pagedData.TotalCount"
+                        OnPageChanged="ChangePageAsync" />
+        }
+    </div>
+</div>
+
+<EquipmentModal IsVisible="_isModalVisible"
+                EditingItem="_editingItem"
+                OnSave="SaveEquipmentAsync"
+                OnCancel="CloseModal" />
+
+<ConfirmModal IsVisible="_deletingItem is not null"
+              Title="Удаление позиции"
+              Message="@($"Вы действительно хотите удалить «{_deletingItem?.EquipmentManufacturer} {_deletingItem?.Model}»?")"
+              OnConfirm="ConfirmDeleteAsync"
+              OnCancel="CloseDeleteModal" />
+
+@code {
+    private PagedResponse<EquipmentInfo>? _pagedData;
+    private CatalogItemLookup[] _availableTypes = [];
+    private CatalogItemLookup[] _availableManufacturers = [];
+
+    private EquipmentFilter _filter = new();
+    private int _currentPage = 1;
+    private const int PageSize = 10;
+
+    private bool _isModalVisible;
+    private EquipmentInfoById? _editingItem;
+    private EquipmentInfo? _deletingItem;
+    private string _apiBaseUrl = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _apiBaseUrl = (Configuration["ApiBaseUrl"] ?? string.Empty).TrimEnd('/');
+        await RefreshAllAsync();
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        Task<PagedResponse<EquipmentInfo>?> listTask = AppState.ExecuteAsync(
+            () => EquipmentClient.GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize)));
+
+        Task<ApiResponse<CatalogItemLookup[]>> typesTask = EquipmentClient.GetAvailableTypesAsync(_filter);
+        Task<ApiResponse<CatalogItemLookup[]>> manufacturersTask = EquipmentClient.GetAvailableManufacturersAsync(_filter);
+
+        await Task.WhenAll(listTask, typesTask, manufacturersTask);
+
+        _pagedData = await listTask;
+
+        ApiResponse<CatalogItemLookup[]> typesResponse = await typesTask;
+        if (typesResponse.IsSuccess && typesResponse.Data is not null)
+        {
+            _availableTypes = typesResponse.Data;
+        }
+
+        ApiResponse<CatalogItemLookup[]> manufacturersResponse = await manufacturersTask;
+        if (manufacturersResponse.IsSuccess && manufacturersResponse.Data is not null)
+        {
+            _availableManufacturers = manufacturersResponse.Data;
+        }
+    }
+
+    private async Task OnFilterChangedAsync()
+    {
+        _currentPage = 1;
+        await RefreshAllAsync();
+    }
+
+    private async Task ChangePageAsync(int page)
+    {
+        _currentPage = page;
+        _pagedData = await AppState.ExecuteAsync(
+            () => EquipmentClient.GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize)));
+    }
+
+    private void OpenCreateModal()
+    {
+        _editingItem = null;
+        _isModalVisible = true;
+    }
+
+    private async Task OpenEditModalAsync(int id)
+    {
+        EquipmentInfoById? item = await AppState.ExecuteAsync(
+            () => EquipmentClient.GetByIdAsync(id),
+            loadingText: "Загрузка позиции...");
+
+        if (item is not null)
+        {
+            _editingItem = item;
+            _isModalVisible = true;
+        }
+    }
+
+    private void CloseModal() => _isModalVisible = false;
+
+    private async Task SaveEquipmentAsync(EquipmentSave request)
+    {
+        EquipmentInfo? saved = _editingItem is not null
+            ? await AppState.ExecuteAsync(
+                () => EquipmentClient.UpdateAsync(_editingItem.Id, request),
+                successMessage: "Позиция успешно обновлена",
+                loadingText: "Сохранение...")
+            : await AppState.ExecuteAsync(
+                () => EquipmentClient.CreateAsync(request),
+                successMessage: "Позиция успешно добавлена",
+                loadingText: "Сохранение...");
+
+        if (saved is not null)
+        {
+            _isModalVisible = false;
+            await RefreshAllAsync();
+        }
+    }
+
+    private void OpenDeleteModal(EquipmentInfo item) => _deletingItem = item;
+
+    private void CloseDeleteModal() => _deletingItem = null;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deletingItem is null)
+        {
+            return;
+        }
+
+        EquipmentInfo target = _deletingItem;
+        _deletingItem = null;
+
+        bool deleted = await AppState.ExecuteAsync(
+            () => EquipmentClient.DeleteAsync(target.Id),
+            successMessage: $"Позиция «{target.EquipmentManufacturer} {target.Model}» удалена",
+            loadingText: "Удаление...");
+
+        if (deleted)
+        {
+            if (_pagedData?.Items.Length == 1 && _currentPage > 1)
+            {
+                _currentPage--;
+            }
+
+            await RefreshAllAsync();
+        }
+    }
+
+    private string GetFullImageUrl(string relativeUrl) =>
+        relativeUrl.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            ? relativeUrl
+            : $"{_apiBaseUrl}{relativeUrl}";
+}

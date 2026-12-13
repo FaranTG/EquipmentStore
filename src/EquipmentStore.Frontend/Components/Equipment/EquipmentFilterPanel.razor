@@ -1,0 +1,134 @@
+﻿<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-lg-4">
+                <label class="form-label small text-muted mb-1">Поиск (тип, производитель, модель)</label>
+                <div class="input-group">
+                    <input type="text"
+                           class="form-control"
+                           placeholder="Введите запрос..."
+                           @bind="_search"
+                           @bind:event="oninput"
+                           @onkeyup="HandleSearchKeyUpAsync" />
+                    @if (!string.IsNullOrWhiteSpace(_search))
+                    {
+                        <button class="btn btn-outline-secondary"
+                                type="button"
+                                title="Очистить поиск"
+                                @onclick="ClearSearchAsync">
+                            ✕
+                        </button>
+                    }
+                </div>
+            </div>
+
+            <div class="col-md-6 col-lg-2">
+                <CatalogLookupFilter Items="AvailableTypes"
+                                     Label="Тип техники"
+                                     Placeholder="Все типы..."
+                                     SelectedId="Filter.EquipmentTypeId"
+                                     SelectedIdChanged="OnTypeChangedAsync" />
+            </div>
+
+            <div class="col-md-6 col-lg-2">
+                <CatalogLookupFilter Items="AvailableManufacturers"
+                                     Label="Производитель"
+                                     Placeholder="Все бренды..."
+                                     SelectedId="Filter.EquipmentManufacturerId"
+                                     SelectedIdChanged="OnManufacturerChangedAsync" />
+            </div>
+
+            <div class="col-6 col-lg-1">
+                <label class="form-label small text-muted mb-1">Цена от</label>
+                <input type="number" class="form-control" min="0" step="100" @bind="_minPrice" />
+            </div>
+
+            <div class="col-6 col-lg-1">
+                <label class="form-label small text-muted mb-1">Цена до</label>
+                <input type="number" class="form-control" min="0" step="100" @bind="_maxPrice" />
+            </div>
+
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button class="btn btn-primary flex-grow-1" @onclick="ApplyFiltersAsync">Найти</button>
+                <button class="btn btn-outline-secondary" title="Сбросить все фильтры" @onclick="ResetAllAsync">✕</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public EquipmentFilter Filter { get; set; } = new();
+    [Parameter, EditorRequired] public EventCallback<EquipmentFilter> FilterChanged { get; set; }
+    [Parameter, EditorRequired] public CatalogItemLookup[] AvailableTypes { get; set; } = [];
+    [Parameter, EditorRequired] public CatalogItemLookup[] AvailableManufacturers { get; set; } = [];
+
+    private string? _search;
+    private decimal? _minPrice;
+    private decimal? _maxPrice;
+
+    protected override void OnParametersSet()
+    {
+        _search = Filter.Search;
+        _minPrice = Filter.MinPrice;
+        _maxPrice = Filter.MaxPrice;
+    }
+
+    private async Task OnTypeChangedAsync(int? typeId)
+    {
+        EquipmentFilter updatedFilter = new(
+            typeId,
+            Filter.EquipmentManufacturerId,
+            _minPrice,
+            _maxPrice,
+            _search);
+
+        await FilterChanged.InvokeAsync(updatedFilter);
+    }
+
+    private async Task OnManufacturerChangedAsync(int? manufacturerId)
+    {
+        EquipmentFilter updatedFilter = new(
+            Filter.EquipmentTypeId,
+            manufacturerId,
+            _minPrice,
+            _maxPrice,
+            _search);
+
+        await FilterChanged.InvokeAsync(updatedFilter);
+    }
+
+    private async Task ApplyFiltersAsync()
+    {
+        EquipmentFilter updatedFilter = new(
+            Filter.EquipmentTypeId,
+            Filter.EquipmentManufacturerId,
+            _minPrice,
+            _maxPrice,
+            _search);
+
+        await FilterChanged.InvokeAsync(updatedFilter);
+    }
+
+    private async Task ClearSearchAsync()
+    {
+        _search = null;
+        await ApplyFiltersAsync();
+    }
+
+    private async Task ResetAllAsync()
+    {
+        _search = null;
+        _minPrice = null;
+        _maxPrice = null;
+
+        await FilterChanged.InvokeAsync(new EquipmentFilter());
+    }
+
+    private async Task HandleSearchKeyUpAsync(KeyboardEventArgs eventArgs)
+    {
+        if (eventArgs.Key == "Enter")
+        {
+            await ApplyFiltersAsync();
+        }
+    }
+}

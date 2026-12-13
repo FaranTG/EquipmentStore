@@ -1,0 +1,159 @@
+﻿@page "/users"
+@attribute [Authorize(Roles = nameof(UserRole.Admin))]
+
+@inject UsersClient UsersClient
+@inject EquipmentAuthStateProvider AuthStateProvider
+@inject AppStateService AppState
+
+<PageTitle>Пользователи — Склад техники</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Управление пользователями</h3>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body">
+        @if (_pagedData is null)
+        {
+            <p class="text-muted mb-0">Загрузка...</p>
+        }
+        else if (_pagedData.Items.Length == 0)
+        {
+            <p class="text-muted mb-0">Пользователи не найдены.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Имя</th>
+                            <th>Email</th>
+                            <th>Телефон</th>
+                            <th>Роль</th>
+                            <th>Статус</th>
+                            <th>Регистрация</th>
+                            <th class="text-end">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (UserInfo user in _pagedData.Items)
+                        {
+                            bool isCurrentUser = user.Id == AuthStateProvider.CurrentUser?.Id;
+
+                            <tr>
+                                <td class="fw-semibold">
+                                    @user.Name
+                                    @if (isCurrentUser)
+                                    {
+                                        <span class="badge bg-info text-dark ms-1">Вы</span>
+                                    }
+                                </td>
+                                <td>@user.Email</td>
+                                <td class="text-muted">@user.Phone</td>
+                                <td>
+                                    @if (user.Role == UserRole.Admin)
+                                    {
+                                        <span class="badge bg-dark">Администратор</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary">Редактор</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (user.IsApproved)
+                                    {
+                                        <span class="badge bg-success">Подтвержден</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-warning text-dark">Ожидает проверки</span>
+                                    }
+                                </td>
+                                <td class="small text-muted">@user.CreatedAt.ToLocalDisplay()</td>
+                                <td class="text-end">
+                                    @if (!isCurrentUser)
+                                    {
+                                        <button class="btn @(user.IsApproved ? "btn-outline-warning" : "btn-outline-success") btn-sm me-1"
+                                                @onclick="() => ToggleApprovalAsync(user)">
+                                            @(user.IsApproved ? "Отозвать доступ" : "Подтвердить")
+                                        </button>
+
+                                        <button class="btn btn-outline-primary btn-sm"
+                                                @onclick="() => ToggleRoleAsync(user)">
+                                            @(user.Role == UserRole.Admin ? "Сделать редактором" : "Сделать админом")
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted small">—</span>
+                                    }
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <Pagination CurrentPage="_currentPage"
+                        PageSize="PageSize"
+                        TotalCount="_pagedData.TotalCount"
+                        OnPageChanged="ChangePageAsync" />
+        }
+    </div>
+</div>
+
+@code {
+    private PagedResponse<UserInfo>? _pagedData;
+    private int _currentPage = 1;
+    private const int PageSize = 10;
+
+    protected override async Task OnInitializedAsync() => await LoadDataAsync();
+
+    private async Task LoadDataAsync()
+    {
+        _pagedData = await AppState.ExecuteAsync(
+            () => UsersClient.GetPagedAsync(new PaginationFilter(_currentPage, PageSize)));
+    }
+
+    private async Task ChangePageAsync(int page)
+    {
+        _currentPage = page;
+        await LoadDataAsync();
+    }
+
+    private async Task ToggleApprovalAsync(UserInfo user)
+    {
+        bool newStatus = !user.IsApproved;
+        string message = newStatus
+            ? $"Пользователь {user.Name} подтвержден"
+            : $"Доступ пользователя {user.Name} отозван";
+
+        bool updated = await AppState.ExecuteAsync(
+            () => UsersClient.SetApprovalAsync(user.Id, newStatus),
+            successMessage: message,
+            loadingText: "Обновление статуса...");
+
+        if (updated)
+        {
+            await LoadDataAsync();
+        }
+    }
+
+    private async Task ToggleRoleAsync(UserInfo user)
+    {
+        UserRole newRole = user.Role == UserRole.Admin ? UserRole.Editor : UserRole.Admin;
+        string roleLabel = newRole == UserRole.Admin ? "Администратор" : "Редактор";
+
+        bool updated = await AppState.ExecuteAsync(
+            () => UsersClient.ChangeRoleAsync(user.Id, newRole),
+            successMessage: $"Роль пользователя {user.Name} изменена на «{roleLabel}»",
+            loadingText: "Изменение роли...");
+
+        if (updated)
+        {
+            await LoadDataAsync();
+        }
+    }
+}

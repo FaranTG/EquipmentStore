@@ -1,4 +1,4 @@
-﻿using EquipmentStore.Api.Endpoints.Common;
+﻿using EquipmentStore.Api.Extensions;
 using EquipmentStore.Core.Interfaces.Services;
 using EquipmentStore.Shared.DTOs.Country;
 using EquipmentStore.Shared.Responses;

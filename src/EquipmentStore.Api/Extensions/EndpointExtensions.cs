@@ -1,7 +1,7 @@
 ﻿using EquipmentStore.Shared.Responses;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace EquipmentStore.Api.Endpoints.Common;
+namespace EquipmentStore.Api.Extensions;
 
 public static class EndpointExtensions
 {

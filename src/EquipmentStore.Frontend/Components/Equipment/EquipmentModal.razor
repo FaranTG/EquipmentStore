@@ -112,8 +112,10 @@
                                     <div class="mt-2">
                                         <img src="@GetFullImageUrl(_model.PhotoLink)"
                                              alt="Предпросмотр"
+                                             title="Нажмите для увеличения"
                                              class="img-thumbnail"
-                                             style="max-height: 120px; object-fit: contain;" />
+                                             style="max-height: 120px; object-fit: contain; cursor: pointer;"
+                                             @onclick="OpenImagePreview" />
                                     </div>
                                 }
                             </div>
@@ -130,6 +132,10 @@
     </div>
 }
 
+<ImagePreviewModal ImageUrl="@_previewImageUrl"
+                   Title="@_previewImageTitle"
+                   OnClose="CloseImagePreview" />
+
 @code {
     [Parameter, EditorRequired] public bool IsVisible { get; set; }
     [Parameter] public EquipmentInfoById? EditingItem { get; set; }
@@ -145,6 +151,8 @@
     private Guid _inputFileKey = Guid.NewGuid();
     private bool _showNewCountryInput;
     private string _newCountryName = string.Empty;
+    private string? _previewImageUrl;
+    private string? _previewImageTitle;
     private string _apiBaseUrl = string.Empty;
 
     private bool IsEditMode => EditingItem is not null;
@@ -159,6 +167,8 @@
         if (!IsVisible)
         {
             _wasVisible = false;
+            _previewImageUrl = null;
+            _previewImageTitle = null;
             return;
         }
 
@@ -256,7 +266,28 @@
     private void RemovePhoto()
     {
         _model.PhotoLink = null;
+        _previewImageUrl = null;
+        _previewImageTitle = null;
         _inputFileKey = Guid.NewGuid();
+    }
+
+    private void OpenImagePreview()
+    {
+        if (string.IsNullOrWhiteSpace(_model.PhotoLink))
+        {
+            return;
+        }
+
+        _previewImageUrl = GetFullImageUrl(_model.PhotoLink);
+        _previewImageTitle = string.IsNullOrWhiteSpace(_model.Model)
+            ? "Предпросмотр фотографии"
+            : _model.Model.Trim();
+    }
+
+    private void CloseImagePreview()
+    {
+        _previewImageUrl = null;
+        _previewImageTitle = null;
     }
 
     private string GetFullImageUrl(string relativeUrl) =>

@@ -1,0 +1,28 @@
+﻿@if (!string.IsNullOrWhiteSpace(ImageUrl))
+{
+    <div class="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-4 bg-dark bg-opacity-75"
+         style="z-index: 2050;"
+         @onclick="OnClose">
+        <div class="d-flex flex-column align-items-center"
+             style="max-width: 90vw; max-height: 90vh;"
+             @onclick:stopPropagation>
+            <div class="d-flex align-items-center justify-content-between gap-3 w-100 mb-2">
+                <span class="text-white fw-semibold text-truncate">@Title</span>
+                <button type="button"
+                        class="btn-close btn-close-white flex-shrink-0"
+                        aria-label="Закрыть"
+                        @onclick="OnClose"></button>
+            </div>
+            <img src="@ImageUrl"
+                 alt="@Title"
+                 class="rounded shadow bg-white"
+                 style="max-width: 90vw; max-height: 80vh; width: auto; height: auto; object-fit: contain;" />
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string? ImageUrl { get; set; }
+    [Parameter] public string? Title { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnClose { get; set; }
+}

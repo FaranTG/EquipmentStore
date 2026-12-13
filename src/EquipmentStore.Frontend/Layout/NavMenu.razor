@@ -1,39 +1,71 @@
-﻿<div class="top-row ps-3 navbar navbar-dark">
-    <div class="container-fluid">
-        <a class="navbar-brand" href="">EquipmentStore.Frontend</a>
-        <button title="Navigation menu" class="navbar-toggler" @onclick="ToggleNavMenu">
+﻿@inject EquipmentAuthStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark shadow-sm">
+    <div class="container">
+        <a class="navbar-brand fw-bold" href="/">Склад техники</a>
+
+        <button class="navbar-toggler" type="button" @onclick="ToggleNavMenu">
             <span class="navbar-toggler-icon"></span>
         </button>
-    </div>
-</div>
 
-<div class="@NavMenuCssClass nav-scrollable" @onclick="ToggleNavMenu">
-    <nav class="nav flex-column">
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
-                <span class="bi bi-house-door-fill-nav-menu" aria-hidden="true"></span> Home
-            </NavLink>
+        <div class="@(_collapseNavMenu ? "collapse" : "") navbar-collapse">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="" Match="NavLinkMatch.All">
+                        Список позиций
+                    </NavLink>
+                </li>
+                <li class="nav-item">
+                    <NavLink class="nav-link" href="catalogs">
+                        Справочники
+                    </NavLink>
+                </li>
+                <AuthorizeView Roles="@nameof(UserRole.Admin)">
+                    <Authorized>
+                        <li class="nav-item">
+                            <NavLink class="nav-link" href="users">
+                                Пользователи
+                            </NavLink>
+                        </li>
+                    </Authorized>
+                </AuthorizeView>
+            </ul>
+
+            <AuthorizeView>
+                <Authorized Context="auth">
+                    <div class="d-flex align-items-center gap-3 text-light">
+                        <span class="small">
+                            <strong>@auth.User.Identity?.Name</strong>
+                            <span class="badge bg-secondary ms-1">@GetRoleLabel(auth.User)</span>
+                        </span>
+                        <button class="btn btn-outline-light btn-sm" @onclick="LogoutAsync">
+                            Выйти
+                        </button>
+                    </div>
+                </Authorized>
+                <NotAuthorized>
+                    <div class="d-flex gap-2">
+                        <a href="login" class="btn btn-outline-light btn-sm">Войти</a>
+                        <a href="register" class="btn btn-primary btn-sm">Регистрация</a>
+                    </div>
+                </NotAuthorized>
+            </AuthorizeView>
         </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="counter">
-                <span class="bi bi-plus-square-fill-nav-menu" aria-hidden="true"></span> Counter
-            </NavLink>
-        </div>
-        <div class="nav-item px-3">
-            <NavLink class="nav-link" href="weather">
-                <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
-            </NavLink>
-        </div>
-    </nav>
-</div>
+    </div>
+</nav>
 
 @code {
-    private bool collapseNavMenu = true;
+    private bool _collapseNavMenu = true;
 
-    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+    private void ToggleNavMenu() => _collapseNavMenu = !_collapseNavMenu;
 
-    private void ToggleNavMenu()
+    private async Task LogoutAsync()
     {
-        collapseNavMenu = !collapseNavMenu;
+        await AuthStateProvider.SetLogoutAsync();
+        NavigationManager.NavigateTo("/");
     }
+
+    private static string GetRoleLabel(System.Security.Claims.ClaimsPrincipal user) =>
+        user.IsInRole(nameof(UserRole.Admin)) ? "Администратор" : "Редактор";
 }

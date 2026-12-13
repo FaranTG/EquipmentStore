@@ -7,7 +7,7 @@ using EquipmentStore.Shared.Responses;
 
 namespace EquipmentStore.Core.UseCases;
 
-public class CatalogItemService<T> : ICatalogItemService<T> where T : CatalogItem, new()
+public class CatalogItemService<T> : ICatalogItemService<T> where T : CatalogItem
 {
     private const string NotFoundMessage = "Запись не найдена";
     private const string DuplicateNameMessage = "Запись с таким наименованием уже существует";
@@ -15,13 +15,16 @@ public class CatalogItemService<T> : ICatalogItemService<T> where T : CatalogIte
 
     private readonly ICatalogItemRepository<T> _catalogRepository;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly Func<string, string?, T> _entityFactory;
 
     public CatalogItemService(
         ICatalogItemRepository<T> catalogRepository,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        Func<string, string?, T> entityFactory)
     {
         _catalogRepository = catalogRepository;
         _unitOfWork = unitOfWork;
+        _entityFactory = entityFactory;
     }
 
     public async Task<ApiResponse<PagedResponse<CatalogItemInfo>>> GetPagedAsync(
@@ -47,7 +50,7 @@ public class CatalogItemService<T> : ICatalogItemService<T> where T : CatalogIte
             return ApiResponse<CatalogItemInfo>.Fail(DuplicateNameMessage);
         }
 
-        T entity = CreateEntity(request);
+        T entity = _entityFactory(request.Name.Trim(), NormalizeDescription(request.Description));
 
         _catalogRepository.Add(entity);
         await _unitOfWork.SaveChangesAsync(ct);
@@ -97,12 +100,6 @@ public class CatalogItemService<T> : ICatalogItemService<T> where T : CatalogIte
 
         return ApiResponse.Success();
     }
-
-    private static T CreateEntity(CatalogItemSave request) => new()
-    {
-        Name = request.Name.Trim(),
-        Description = NormalizeDescription(request.Description)
-    };
 
     private static void UpdateEntity(T entity, CatalogItemSave request)
     {

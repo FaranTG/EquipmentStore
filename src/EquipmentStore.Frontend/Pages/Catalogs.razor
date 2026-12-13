@@ -1,0 +1,23 @@
+﻿@page "/catalogs"
+
+<PageTitle>Справочники — Склад техники</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="fw-bold mb-0">Справочники</h3>
+</div>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-6">
+        <CatalogSection TMarker="EquipmentTypeMarker"
+                        Title="Типы техники"
+                        CreateModalTitle="Новый тип техники"
+                        EditModalTitle="Редактирование типа техники" />
+    </div>
+
+    <div class="col-12 col-xl-6">
+        <CatalogSection TMarker="EquipmentManufacturerMarker"
+                        Title="Производители техники"
+                        CreateModalTitle="Новый производитель"
+                        EditModalTitle="Редактирование производителя" />
+    </div>
+</div>

@@ -1,0 +1,236 @@
+﻿@typeparam TMarker
+@inject CatalogItemsClient<TMarker> Client
+@inject AppStateService AppState
+
+<div class="card shadow-sm border-0 h-100">
+    <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold">@Title</h5>
+        <AuthorizeView>
+            <Authorized>
+                <button class="btn btn-primary btn-sm" @onclick="OpenCreateModal">
+                    + Добавить
+                </button>
+            </Authorized>
+        </AuthorizeView>
+    </div>
+
+    <div class="card-body">
+        @if (_pagedData is null)
+        {
+            <p class="text-muted mb-0">Загрузка...</p>
+        }
+        else if (_pagedData.Items.Length == 0)
+        {
+            <p class="text-muted mb-0">Записей пока нет.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 24%;">Наименование</th>
+                            <th style="width: 32%;">Описание</th>
+                            <th>Создано</th>
+                            <th>Обновлено</th>
+                            <AuthorizeView>
+                                <Authorized>
+                                    <th class="text-end" style="width: 95px;">Действия</th>
+                                </Authorized>
+                            </AuthorizeView>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (CatalogItemInfo item in _pagedData.Items)
+                        {
+                            <tr>
+                                <td class="fw-semibold text-break"
+                                    style="max-width: 160px;"
+                                    title="@item.Name">
+                                    @TruncateText(item.Name, 40)
+                                </td>
+                                <td class="text-muted small text-break"
+                                    style="max-width: 220px;"
+                                    title="@item.Description">
+                                    @TruncateText(item.Description, 80)
+                                </td>
+                                <td class="small text-nowrap">
+                                    <div>@item.CreatedAt.ToLocalDisplay()</div>
+                                    <div class="text-muted" style="font-size: 0.75rem;">@item.CreatedBy</div>
+                                </td>
+                                <td class="small text-nowrap">
+                                    @if (item.UpdatedAt.HasValue)
+                                    {
+                                        <div>@item.UpdatedAt.ToLocalDisplay()</div>
+                                        <div class="text-muted" style="font-size: 0.75rem;">@item.UpdatedBy</div>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">—</span>
+                                    }
+                                </td>
+                                <AuthorizeView>
+                                    <Authorized>
+                                        <td class="text-end text-nowrap">
+                                            <button class="btn btn-outline-primary btn-sm me-1"
+                                                    title="Редактировать"
+                                                    @onclick="() => OpenEditModal(item)">
+                                                ✎
+                                            </button>
+                                            <button class="btn btn-outline-danger btn-sm"
+                                                    title="Удалить"
+                                                    @onclick="() => OpenDeleteModal(item)">
+                                                ✕
+                                            </button>
+                                        </td>
+                                    </Authorized>
+                                </AuthorizeView>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <Pagination CurrentPage="_currentPage"
+                        PageSize="PageSize"
+                        TotalCount="_pagedData.TotalCount"
+                        OnPageChanged="ChangePageAsync" />
+        }
+    </div>
+</div>
+
+<CatalogItemModal IsVisible="_isModalVisible"
+                  Title="@(_editingItem is not null ? EditModalTitle : CreateModalTitle)"
+                  Model="_formModel"
+                  OnSave="SaveAsync"
+                  OnCancel="CloseModal" />
+
+<ConfirmModal IsVisible="_deletingItem is not null"
+              Title="Удаление записи"
+              Message="@($"Вы действительно хотите удалить «{_deletingItem?.Name}»?")"
+              OnConfirm="ConfirmDeleteAsync"
+              OnCancel="CloseDeleteModal" />
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string CreateModalTitle { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string EditModalTitle { get; set; } = string.Empty;
+
+    private PagedResponse<CatalogItemInfo>? _pagedData;
+    private int _currentPage = 1;
+    private const int PageSize = 10;
+
+    private bool _isModalVisible;
+    private CatalogItemInfo? _editingItem;
+    private CatalogItemInfo? _deletingItem;
+    private CatalogItemFormModel _formModel = new();
+
+    protected override async Task OnInitializedAsync() => await LoadDataAsync();
+
+    private async Task LoadDataAsync()
+    {
+        _pagedData = await AppState.ExecuteAsync(
+            () => Client.GetPagedAsync(new PaginationFilter(_currentPage, PageSize)));
+    }
+
+    private async Task ChangePageAsync(int page)
+    {
+        _currentPage = page;
+        await LoadDataAsync();
+    }
+
+    private void OpenCreateModal()
+    {
+        _editingItem = null;
+        _formModel = new CatalogItemFormModel();
+        _isModalVisible = true;
+    }
+
+    private void OpenEditModal(CatalogItemInfo item)
+    {
+        _editingItem = item;
+        _formModel = CatalogItemFormModel.FromInfo(item);
+        _isModalVisible = true;
+    }
+
+    private void CloseModal() => _isModalVisible = false;
+
+    private async Task SaveAsync()
+    {
+        CatalogItemSave request = _formModel.ToRequest();
+
+        if (_editingItem is not null && !HasChanges(_editingItem, request))
+        {
+            _isModalVisible = false;
+            return;
+        }
+
+        CatalogItemInfo? saved = _editingItem is not null
+            ? await AppState.ExecuteAsync(
+                () => Client.UpdateAsync(_editingItem.Id, request),
+                successMessage: "Запись успешно обновлена",
+                loadingText: "Сохранение...")
+            : await AppState.ExecuteAsync(
+                () => Client.CreateAsync(request),
+                successMessage: "Запись успешно добавлена",
+                loadingText: "Сохранение...");
+
+        if (saved is not null)
+        {
+            _isModalVisible = false;
+            await LoadDataAsync();
+        }
+    }
+
+    private void OpenDeleteModal(CatalogItemInfo item) => _deletingItem = item;
+
+    private void CloseDeleteModal() => _deletingItem = null;
+
+    private async Task ConfirmDeleteAsync()
+    {
+        if (_deletingItem is null)
+        {
+            return;
+        }
+
+        CatalogItemInfo target = _deletingItem;
+        _deletingItem = null;
+
+        bool deleted = await AppState.ExecuteAsync(
+            () => Client.DeleteAsync(target.Id),
+            successMessage: $"Запись «{target.Name}» удалена",
+            loadingText: "Удаление...");
+
+        if (deleted)
+        {
+            if (_pagedData?.Items.Length == 1 && _currentPage > 1)
+            {
+                _currentPage--;
+            }
+
+            await LoadDataAsync();
+        }
+    }
+
+    private static bool HasChanges(CatalogItemInfo original, CatalogItemSave updated)
+    {
+        string originalDesc = original.Description?.Trim() ?? string.Empty;
+        string updatedDesc = updated.Description?.Trim() ?? string.Empty;
+
+        return !string.Equals(original.Name.Trim(), updated.Name.Trim(), StringComparison.Ordinal)
+            || !string.Equals(originalDesc, updatedDesc, StringComparison.Ordinal);
+    }
+
+    private static string TruncateText(string? text, int maxLength)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return "—";
+        }
+
+        string trimmed = text.Trim();
+        return trimmed.Length <= maxLength
+            ? trimmed
+            : $"{trimmed[..maxLength]}...";
+    }
+}

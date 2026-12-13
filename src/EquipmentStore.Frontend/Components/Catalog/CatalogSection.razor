@@ -101,7 +101,7 @@
 
 <CatalogItemModal IsVisible="_isModalVisible"
                   Title="@(_editingItem is not null ? EditModalTitle : CreateModalTitle)"
-                  Model="_formModel"
+                  EditingItem="_editingItem"
                   OnSave="SaveAsync"
                   OnCancel="CloseModal" />
 
@@ -123,7 +123,6 @@
     private bool _isModalVisible;
     private CatalogItemInfo? _editingItem;
     private CatalogItemInfo? _deletingItem;
-    private CatalogItemFormModel _formModel = new();
 
     protected override async Task OnInitializedAsync() => await LoadDataAsync();
 
@@ -142,29 +141,19 @@
     private void OpenCreateModal()
     {
         _editingItem = null;
-        _formModel = new CatalogItemFormModel();
         _isModalVisible = true;
     }
 
     private void OpenEditModal(CatalogItemInfo item)
     {
         _editingItem = item;
-        _formModel = CatalogItemFormModel.FromInfo(item);
         _isModalVisible = true;
     }
 
     private void CloseModal() => _isModalVisible = false;
 
-    private async Task SaveAsync()
+    private async Task SaveAsync(CatalogItemSave request)
     {
-        CatalogItemSave request = _formModel.ToRequest();
-
-        if (_editingItem is not null && !HasChanges(_editingItem, request))
-        {
-            _isModalVisible = false;
-            return;
-        }
-
         CatalogItemInfo? saved = _editingItem is not null
             ? await AppState.ExecuteAsync(
                 () => Client.UpdateAsync(_editingItem.Id, request),
@@ -210,15 +199,6 @@
 
             await LoadDataAsync();
         }
-    }
-
-    private static bool HasChanges(CatalogItemInfo original, CatalogItemSave updated)
-    {
-        string originalDesc = original.Description?.Trim() ?? string.Empty;
-        string updatedDesc = updated.Description?.Trim() ?? string.Empty;
-
-        return !string.Equals(original.Name.Trim(), updated.Name.Trim(), StringComparison.Ordinal)
-            || !string.Equals(originalDesc, updatedDesc, StringComparison.Ordinal);
     }
 
     private static string TruncateText(string? text, int maxLength)

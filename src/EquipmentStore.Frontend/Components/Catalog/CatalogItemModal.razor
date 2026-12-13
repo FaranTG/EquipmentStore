@@ -1,0 +1,88 @@
+﻿@if (IsVisible)
+{
+    <div class="modal fade show d-block bg-dark bg-opacity-50" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">@Title</h5>
+                    <button type="button" class="btn-close" @onclick="OnCancel"></button>
+                </div>
+
+                <EditForm Model="_model" OnValidSubmit="HandleSubmitAsync">
+                    <FormValidator />
+
+                    <div class="modal-body">
+                        <div class="mb-3">
+                            <label class="form-label">Наименование <span class="text-danger">*</span></label>
+                            <InputText @bind-Value="_model.Name" class="form-control" />
+                            <ValidationMessage For="() => _model.Name" />
+                        </div>
+
+                        <div class="mb-0">
+                            <label class="form-label">Описание</label>
+                            <InputTextArea @bind-Value="_model.Description" class="form-control" rows="3" />
+                            <ValidationMessage For="() => _model.Description" />
+                        </div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="OnCancel">Отмена</button>
+                        <button type="submit" class="btn btn-primary">Сохранить</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public bool IsVisible { get; set; }
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter] public CatalogItemInfo? EditingItem { get; set; }
+    [Parameter, EditorRequired] public EventCallback<CatalogItemSave> OnSave { get; set; }
+    [Parameter, EditorRequired] public EventCallback OnCancel { get; set; }
+
+    private CatalogItemFormModel _model = new();
+    private bool _wasVisible;
+
+    protected override void OnParametersSet()
+    {
+        if (!IsVisible)
+        {
+            _wasVisible = false;
+            return;
+        }
+
+        if (_wasVisible)
+        {
+            return;
+        }
+
+        _wasVisible = true;
+        _model = EditingItem is not null
+            ? CatalogItemFormModel.FromInfo(EditingItem)
+            : new CatalogItemFormModel();
+    }
+
+    private async Task HandleSubmitAsync()
+    {
+        CatalogItemSave request = _model.ToRequest();
+
+        if (EditingItem is not null && !HasChanges(EditingItem, request))
+        {
+            await OnCancel.InvokeAsync();
+            return;
+        }
+
+        await OnSave.InvokeAsync(request);
+    }
+
+    private static bool HasChanges(CatalogItemInfo original, CatalogItemSave updated)
+    {
+        string originalDescription = original.Description?.Trim() ?? string.Empty;
+        string updatedDescription = updated.Description?.Trim() ?? string.Empty;
+
+        return !string.Equals(original.Name.Trim(), updated.Name.Trim(), StringComparison.Ordinal)
+            || !string.Equals(originalDescription, updatedDescription, StringComparison.Ordinal);
+    }
+}

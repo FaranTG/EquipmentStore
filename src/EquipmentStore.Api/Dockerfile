@@ -1,6 +1,5 @@
 FROM mcr.microsoft.com/dotnet/aspnet:11.0-alpine AS base
 WORKDIR /app
-RUN mkdir -p wwwroot/uploads && chown -R app:app wwwroot/uploads
 EXPOSE 8080
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine AS build

@@ -1,0 +1,68 @@
+﻿@page "/login"
+
+@inject AuthClient AuthClient
+@inject EquipmentAuthStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject AppStateService AppState
+
+<PageTitle>Вход в систему — Склад техники</PageTitle>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-5 col-lg-4">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="fw-bold mb-1">Вход в систему</h4>
+                <p class="text-muted small mb-3">Авторизуйтесь для управления складом и справочниками</p>
+                <hr />
+
+                <EditForm Model="_model" OnValidSubmit="HandleLoginAsync">
+                    <FormValidator />
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <InputText @bind-Value="_model.Email" id="email" class="form-control" placeholder="name@example.com" />
+                        <ValidationMessage For="() => _model.Email" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Пароль</label>
+                        <InputText @bind-Value="_model.Password" type="password" id="password" class="form-control" />
+                        <ValidationMessage For="() => _model.Password" />
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="submit" class="btn btn-primary px-4">Войти</button>
+                        <a class="btn btn-outline-secondary btn-sm" href="register">Регистрация</a>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly LoginFormModel _model = new();
+
+    protected override void OnInitialized()
+    {
+        if (AuthStateProvider.IsLoggedIn)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+        }
+    }
+
+    private async Task HandleLoginAsync()
+    {
+        AuthResponse? user = await AppState.ExecuteAsync(
+            () => AuthClient.LoginAsync(_model.ToRequest()),
+            loadingText: "Выполняется вход...");
+
+        if (user is null)
+        {
+            return;
+        }
+
+        await AuthStateProvider.SetLoginAsync(user);
+        NavigationManager.NavigateTo("/");
+    }
+}

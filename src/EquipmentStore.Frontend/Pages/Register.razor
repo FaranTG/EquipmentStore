@@ -1,0 +1,106 @@
+﻿@page "/register"
+
+@inject AuthClient AuthClient
+@inject EquipmentAuthStateProvider AuthStateProvider
+@inject NavigationManager NavigationManager
+@inject AppStateService AppState
+
+<PageTitle>Регистрация — Склад техники</PageTitle>
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h4 class="fw-bold mb-1">Регистрация</h4>
+                <p class="text-muted small mb-3">Создайте учетную запись редактора</p>
+                <hr />
+
+                <EditForm Model="_model" OnValidSubmit="HandleRegisterAsync">
+                    <FormValidator />
+
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Имя</label>
+                        <InputText @bind-Value="_model.Name" id="name" class="form-control" placeholder="Иван Иванов" />
+                        <ValidationMessage For="() => _model.Name" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">Телефон</label>
+                        <InputText @bind-Value="_model.Phone" id="phone" class="form-control" placeholder="+79001234567" />
+                        <ValidationMessage For="() => _model.Phone" />
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email</label>
+                        <InputText @bind-Value="_model.Email" id="email" class="form-control" placeholder="name@example.com" />
+                        <ValidationMessage For="() => _model.Email" />
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="password" class="form-label">Пароль</label>
+                        <InputText @bind-Value="_model.Password" type="password" id="password" class="form-control" />
+                        <ValidationMessage For="() => _model.Password" />
+                    </div>
+
+                    <div class="d-flex justify-content-between align-items-center">
+                        <button type="submit" class="btn btn-primary px-4">Зарегистрироваться</button>
+                        <a class="btn btn-outline-secondary btn-sm" href="login">Уже есть аккаунт</a>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (_showSuccessModal)
+{
+    <div class="modal fade show d-block bg-dark bg-opacity-50" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title text-success fw-bold">Регистрация выполнена</h5>
+                </div>
+                <div class="modal-body">
+                    <p class="mb-0">
+                        Ваша учетная запись успешно создана.<br />
+                        Вы сможете войти в систему после того, как администратор подтвердит ваш аккаунт.
+                    </p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" @onclick="OnModalClosed">Понятно</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private readonly RegisterFormModel _model = new();
+    private bool _showSuccessModal;
+
+    protected override void OnInitialized()
+    {
+        if (AuthStateProvider.IsLoggedIn)
+        {
+            NavigationManager.NavigateTo("/", replace: true);
+        }
+    }
+
+    private async Task HandleRegisterAsync()
+    {
+        bool isSuccess = await AppState.ExecuteAsync(
+            () => AuthClient.RegisterAsync(_model.ToRequest()),
+            loadingText: "Регистрация...");
+
+        if (isSuccess)
+        {
+            _showSuccessModal = true;
+        }
+    }
+
+    private void OnModalClosed()
+    {
+        _showSuccessModal = false;
+        NavigationManager.NavigateTo("/login");
+    }
+}

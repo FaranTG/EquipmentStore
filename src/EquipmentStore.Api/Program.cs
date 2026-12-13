@@ -4,6 +4,8 @@ using EquipmentStore.Api.Services;
 using EquipmentStore.Core;
 using EquipmentStore.Core.Interfaces.Providers;
 using EquipmentStore.Infrastructure;
+using EquipmentStore.Shared.Validators.Auth;
+using FluentValidation;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +17,7 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 
 builder.Services.AddCore();
 builder.Services.AddInfrastructure(builder.Configuration, webRootPath);
+builder.Services.AddValidatorsFromAssemblyContaining<RegisterRequestValidator>();
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();

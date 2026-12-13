@@ -7,7 +7,7 @@ namespace EquipmentStore.Api.Endpoints;
 public static class FileEndpoints
 {
     private const string GroupRoute = "/api/files";
-    private const long MaxFileSizeBytes = 5 * 1024 * 1024; // 5 МБ
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024;
 
     private const string EmptyFileMessage = "Файл не выбран или пуст";
     private const string FileTooLargeMessage = "Размер файла не должен превышать 5 МБ";

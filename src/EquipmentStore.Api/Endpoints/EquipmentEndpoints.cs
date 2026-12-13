@@ -1,5 +1,6 @@
 ﻿using EquipmentStore.Api.Extensions;
 using EquipmentStore.Core.Entities;
+using EquipmentStore.Core.Entities.Common;
 using EquipmentStore.Core.Interfaces.Services;
 using EquipmentStore.Shared.DTOs.CatalogItem;
 using EquipmentStore.Shared.DTOs.Equipment;
@@ -19,22 +20,28 @@ public static class EquipmentEndpoints
             .WithTags("Equipment");
 
         group.MapGet("/", GetFilteredAsync)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithValidation<EquipmentFilter>()
+            .WithValidation<PaginationFilter>();
 
         group.MapGet("/{id:int}", GetByIdAsync)
             .AllowAnonymous();
 
-        group.MapGet("/available-types", GetAvailableTypesAsync)
-            .AllowAnonymous();
+        group.MapGet("/available-types", GetAvailableCatalogItemsAsync<EquipmentType>)
+            .AllowAnonymous()
+            .WithValidation<EquipmentFilter>();
 
-        group.MapGet("/available-manufacturers", GetAvailableManufacturersAsync)
-            .AllowAnonymous();
+        group.MapGet("/available-manufacturers", GetAvailableCatalogItemsAsync<EquipmentManufacturer>)
+            .AllowAnonymous()
+            .WithValidation<EquipmentFilter>();
 
         group.MapPost("/", CreateAsync)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<EquipmentSave>();
 
         group.MapPut("/{id:int}", UpdateAsync)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<EquipmentSave>();
 
         group.MapDelete("/{id:int}", DeleteAsync)
             .RequireAuthorization();
@@ -59,26 +66,14 @@ public static class EquipmentEndpoints
         return result.ToHttpResult();
     }
 
-    private static async Task<Ok<ApiResponse<CatalogItemLookup[]>>> GetAvailableTypesAsync(
+    private static async Task<Ok<ApiResponse<CatalogItemLookup[]>>> GetAvailableCatalogItemsAsync<T>(
         [AsParameters] EquipmentFilter filter,
         string? catalogSearch,
         IEquipmentService equipmentService,
-        CancellationToken ct)
+        CancellationToken ct) where T : CatalogItem
     {
         ApiResponse<CatalogItemLookup[]> result =
-            await equipmentService.GetAvailableCatalogItemsAsync<EquipmentType>(filter, catalogSearch, ct);
-
-        return TypedResults.Ok(result);
-    }
-
-    private static async Task<Ok<ApiResponse<CatalogItemLookup[]>>> GetAvailableManufacturersAsync(
-        [AsParameters] EquipmentFilter filter,
-        string? catalogSearch,
-        IEquipmentService equipmentService,
-        CancellationToken ct)
-    {
-        ApiResponse<CatalogItemLookup[]> result =
-            await equipmentService.GetAvailableCatalogItemsAsync<EquipmentManufacturer>(filter, catalogSearch, ct);
+            await equipmentService.GetAvailableCatalogItemsAsync<T>(filter, catalogSearch, ct);
 
         return TypedResults.Ok(result);
     }

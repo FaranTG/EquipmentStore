@@ -19,16 +19,19 @@ public static class CatalogItemEndpoints
             .WithTags(tag);
 
         group.MapGet("/", GetPagedAsync<T>)
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .WithValidation<PaginationFilter>();
 
         group.MapGet("/lookup", GetLookupAsync<T>)
             .AllowAnonymous();
 
         group.MapPost("/", CreateAsync<T>)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<CatalogItemSave>();
 
         group.MapPut("/{id:int}", UpdateAsync<T>)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<CatalogItemSave>();
 
         group.MapDelete("/{id:int}", DeleteAsync<T>)
             .RequireAuthorization();

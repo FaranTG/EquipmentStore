@@ -18,7 +18,7 @@ public static class UserEndpoints
             .WithTags("Users")
             .RequireAuthorization(policy => policy.RequireRole(nameof(UserRole.Admin)));
 
-        group.MapGet("/", GetPagedAsync);
+        group.MapGet("/", GetPagedAsync).WithValidation<PaginationFilter>();
         group.MapPatch("/{id:int}/approval", SetApprovalAsync);
         group.MapPatch("/{id:int}/role", ChangeRoleAsync);
     }

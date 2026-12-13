@@ -16,8 +16,8 @@ public static class AuthEndpoints
             .WithTags("Authentication")
             .AllowAnonymous();
 
-        group.MapPost("/register", RegisterAsync);
-        group.MapPost("/login", LoginAsync);
+        group.MapPost("/register", RegisterAsync).WithValidation<RegisterRequest>();
+        group.MapPost("/login", LoginAsync).WithValidation<LoginRequest>();
     }
 
     private static async Task<Results<Ok<ApiResponse>, BadRequest<ApiResponse>>> RegisterAsync(

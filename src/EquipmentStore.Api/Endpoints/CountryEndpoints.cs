@@ -19,7 +19,8 @@ public static class CountryEndpoints
             .AllowAnonymous();
 
         group.MapPost("/", CreateAsync)
-            .RequireAuthorization();
+            .RequireAuthorization()
+            .WithValidation<CountrySave>();
     }
 
     private static async Task<Ok<ApiResponse<CountryInfo[]>>> GetAllAsync(

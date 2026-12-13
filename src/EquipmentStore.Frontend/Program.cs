@@ -1,7 +1,7 @@
 using EquipmentStore.Frontend;
 using EquipmentStore.Frontend.Auth;
 using EquipmentStore.Frontend.Extensions;
-using EquipmentStore.Frontend.FormModels.Validators;
+using EquipmentStore.Frontend.Validation;
 using EquipmentStore.Frontend.Services;
 using EquipmentStore.Shared.Validators.Auth;
 using FluentValidation;

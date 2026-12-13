@@ -1,7 +1,7 @@
 ﻿using FluentValidation;
 using FluentValidation.Results;
 
-namespace EquipmentStore.Frontend.FormModels.Validators;
+namespace EquipmentStore.Frontend.Validation;
 
 public abstract class DelegatedValidator<TForm, TRequest>(
     IValidator<TRequest> innerValidator,

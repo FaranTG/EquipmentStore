@@ -128,8 +128,9 @@
 
     private async Task LoadDataAsync()
     {
-        _pagedData = await AppState.ExecuteAsync(
-            () => Client.GetPagedAsync(new PaginationFilter(_currentPage, PageSize)));
+        _pagedData = await Client
+            .GetPagedAsync(new PaginationFilter(_currentPage, PageSize))
+            .HandleRequestAsync(AppState);
     }
 
     private async Task ChangePageAsync(int page)
@@ -155,14 +156,12 @@
     private async Task SaveAsync(CatalogItemSave request)
     {
         CatalogItemInfo? saved = _editingItem is not null
-            ? await AppState.ExecuteAsync(
-                () => Client.UpdateAsync(_editingItem.Id, request),
-                successMessage: "Запись успешно обновлена",
-                loadingText: "Сохранение...")
-            : await AppState.ExecuteAsync(
-                () => Client.CreateAsync(request),
-                successMessage: "Запись успешно добавлена",
-                loadingText: "Сохранение...");
+            ? await Client
+                .UpdateAsync(_editingItem.Id, request)
+                .HandleRequestAsync(AppState, "Сохранение...", "Запись успешно обновлена")
+            : await Client
+                .CreateAsync(request)
+                .HandleRequestAsync(AppState, "Сохранение...", "Запись успешно добавлена");
 
         if (saved is not null)
         {
@@ -185,10 +184,9 @@
         CatalogItemInfo target = _deletingItem;
         _deletingItem = null;
 
-        bool deleted = await AppState.ExecuteAsync(
-            () => Client.DeleteAsync(target.Id),
-            successMessage: $"Запись «{target.Name}» удалена",
-            loadingText: "Удаление...");
+        bool deleted = await Client
+            .DeleteAsync(target.Id)
+            .HandleRequestAsync(AppState, "Удаление...", $"Запись «{target.Name}» удалена");
 
         if (deleted)
         {

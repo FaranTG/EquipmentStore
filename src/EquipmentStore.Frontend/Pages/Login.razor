@@ -53,9 +53,9 @@
 
     private async Task HandleLoginAsync()
     {
-        AuthResponse? user = await AppState.ExecuteAsync(
-            () => AuthClient.LoginAsync(_model.ToRequest()),
-            loadingText: "Выполняется вход...");
+        AuthResponse? user = await AuthClient
+            .LoginAsync(_model.ToRequest())
+            .HandleRequestAsync(AppState, "Выполняется вход...");
 
         if (user is null)
         {

@@ -156,8 +156,9 @@
 
     private async Task RefreshAllAsync()
     {
-        Task<PagedResponse<EquipmentInfo>?> listTask = AppState.ExecuteAsync(
-            () => EquipmentClient.GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize)));
+        Task<PagedResponse<EquipmentInfo>?> listTask = EquipmentClient
+            .GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize))
+            .HandleRequestAsync(AppState);
 
         Task<ApiResponse<CatalogItemLookup[]>> typesTask = EquipmentClient.GetAvailableTypesAsync(_filter);
         Task<ApiResponse<CatalogItemLookup[]>> manufacturersTask = EquipmentClient.GetAvailableManufacturersAsync(_filter);
@@ -188,8 +189,9 @@
     private async Task ChangePageAsync(int page)
     {
         _currentPage = page;
-        _pagedData = await AppState.ExecuteAsync(
-            () => EquipmentClient.GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize)));
+        _pagedData = await EquipmentClient
+            .GetFilteredAsync(_filter, new PaginationFilter(_currentPage, PageSize))
+            .HandleRequestAsync(AppState);
     }
 
     private void OpenCreateModal()
@@ -200,9 +202,9 @@
 
     private async Task OpenEditModalAsync(int id)
     {
-        EquipmentInfoById? item = await AppState.ExecuteAsync(
-            () => EquipmentClient.GetByIdAsync(id),
-            loadingText: "Загрузка позиции...");
+        EquipmentInfoById? item = await EquipmentClient
+            .GetByIdAsync(id)
+            .HandleRequestAsync(AppState, "Загрузка позиции...");
 
         if (item is not null)
         {
@@ -216,14 +218,12 @@
     private async Task SaveEquipmentAsync(EquipmentSave request)
     {
         EquipmentInfo? saved = _editingItem is not null
-            ? await AppState.ExecuteAsync(
-                () => EquipmentClient.UpdateAsync(_editingItem.Id, request),
-                successMessage: "Позиция успешно обновлена",
-                loadingText: "Сохранение...")
-            : await AppState.ExecuteAsync(
-                () => EquipmentClient.CreateAsync(request),
-                successMessage: "Позиция успешно добавлена",
-                loadingText: "Сохранение...");
+            ? await EquipmentClient
+                .UpdateAsync(_editingItem.Id, request)
+                .HandleRequestAsync(AppState, "Сохранение...", "Позиция успешно обновлена")
+            : await EquipmentClient
+                .CreateAsync(request)
+                .HandleRequestAsync(AppState, "Сохранение...", "Позиция успешно добавлена");
 
         if (saved is not null)
         {
@@ -246,10 +246,9 @@
         EquipmentInfo target = _deletingItem;
         _deletingItem = null;
 
-        bool deleted = await AppState.ExecuteAsync(
-            () => EquipmentClient.DeleteAsync(target.Id),
-            successMessage: $"Позиция «{target.EquipmentManufacturer} {target.Model}» удалена",
-            loadingText: "Удаление...");
+        bool deleted = await EquipmentClient
+            .DeleteAsync(target.Id)
+            .HandleRequestAsync(AppState, "Удаление...", $"Позиция «{target.EquipmentManufacturer} {target.Model}» удалена");
 
         if (deleted)
         {

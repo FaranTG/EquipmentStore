@@ -222,10 +222,9 @@
         }
 
         string trimmedName = _newCountryName.Trim();
-        CountryInfo? createdCountry = await AppState.ExecuteAsync(
-            () => CountriesClient.CreateAsync(new CountrySave(trimmedName)),
-            successMessage: $"Страна «{trimmedName}» добавлена",
-            loadingText: "Добавление страны...");
+        CountryInfo? createdCountry = await CountriesClient
+            .CreateAsync(new CountrySave(trimmedName))
+            .HandleRequestAsync(AppState, "Добавление страны...", $"Страна «{trimmedName}» добавлена");
 
         if (createdCountry is not null)
         {
@@ -244,10 +243,9 @@
     private async Task HandleFileSelectedAsync(InputFileChangeEventArgs eventArgs)
     {
         IBrowserFile selectedFile = eventArgs.File;
-        string? uploadedUrl = await AppState.ExecuteAsync(
-            () => FilesClient.UploadImageAsync(selectedFile),
-            successMessage: "Фотография загружена",
-            loadingText: "Загрузка фото...");
+        string? uploadedUrl = await FilesClient
+            .UploadImageAsync(selectedFile)
+            .HandleRequestAsync(AppState, "Загрузка фото...", "Фотография загружена");
 
         if (!string.IsNullOrWhiteSpace(uploadedUrl))
         {

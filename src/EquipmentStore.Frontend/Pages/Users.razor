@@ -113,8 +113,9 @@
 
     private async Task LoadDataAsync()
     {
-        _pagedData = await AppState.ExecuteAsync(
-            () => UsersClient.GetPagedAsync(new PaginationFilter(_currentPage, PageSize)));
+        _pagedData = await UsersClient
+            .GetPagedAsync(new PaginationFilter(_currentPage, PageSize))
+            .HandleRequestAsync(AppState);
     }
 
     private async Task ChangePageAsync(int page)
@@ -130,10 +131,9 @@
             ? $"Пользователь {user.Name} подтвержден"
             : $"Доступ пользователя {user.Name} отозван";
 
-        bool updated = await AppState.ExecuteAsync(
-            () => UsersClient.SetApprovalAsync(user.Id, newStatus),
-            successMessage: message,
-            loadingText: "Обновление статуса...");
+        bool updated = await UsersClient
+            .SetApprovalAsync(user.Id, newStatus)
+            .HandleRequestAsync(AppState, "Обновление статуса...", message);
 
         if (updated)
         {
@@ -146,10 +146,9 @@
         UserRole newRole = user.Role == UserRole.Admin ? UserRole.Editor : UserRole.Admin;
         string roleLabel = newRole == UserRole.Admin ? "Администратор" : "Редактор";
 
-        bool updated = await AppState.ExecuteAsync(
-            () => UsersClient.ChangeRoleAsync(user.Id, newRole),
-            successMessage: $"Роль пользователя {user.Name} изменена на «{roleLabel}»",
-            loadingText: "Изменение роли...");
+        bool updated = await UsersClient
+            .ChangeRoleAsync(user.Id, newRole)
+            .HandleRequestAsync(AppState, "Изменение роли...", $"Роль пользователя {user.Name} изменена на «{roleLabel}»");
 
         if (updated)
         {

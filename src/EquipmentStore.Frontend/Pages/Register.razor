@@ -88,9 +88,9 @@
 
     private async Task HandleRegisterAsync()
     {
-        bool isSuccess = await AppState.ExecuteAsync(
-            () => AuthClient.RegisterAsync(_model.ToRequest()),
-            loadingText: "Регистрация...");
+        bool isSuccess = await AuthClient
+            .RegisterAsync(_model.ToRequest())
+            .HandleRequestAsync(AppState, "Регистрация...");
 
         if (isSuccess)
         {
